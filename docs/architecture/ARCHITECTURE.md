@@ -1,40 +1,53 @@
 # Architecture — ScrapeFlow
 
-Status: approved minimal design. No source code, migrations or runtime behavior is claimed to exist.
+Status: proposed minimal design for the ₹29,000 bounded pilot. No source code, migrations or runtime behavior is claimed to exist. Decision records are in `adr/`.
 
 ## Deployment shape and modules
-**Next.js web interface with a single FastAPI backend/worker.** Prefer one deployable business backend to keep the ₹29,000 envelope realistic. The list originally suggests: `Python (Playwright + BeautifulSoup), Node.js, Next.js`. Select maintained supported versions during implementation; do not freeze Next.js 14 or particular AI model names merely because the idea list mentions them.
 
-Modules: identity/configuration → target, observation, alert → provider adapters → audit/error handling. UI requests pass through server-side validation and domain permissions before database writes or provider calls. For a worker-only tool, configuration uses an operator-only file/environment, not unnecessary registration screens.
+**One Next.js full-stack application with a bounded HTTP capture/notification worker.** Modules: operator identity/target permission evidence → URL/selector allowlist → daily schedule → bounded fetch/parse → price history/threshold evaluation → one notification → audit/maintenance. Every mutation passes server-side validation and operator-scope authorization. No headless browser, login/CAPTCHA/proxy bypass, arbitrary JavaScript or repricing module exists.
 
-Data flow: authorized input → validation/limits → persist minimal record → apply domain logic → human review where required → authorized external action/export → persisted outcome. Slow external operations use a bounded job table/worker where necessary. Start with cron or Postgres-backed job records; add Redis/BullMQ only if workflow concurrency/retry demands justify the extra service (the workflow-builder idea may warrant it after measurement).
+Data flow: approved target/selector → scheduled bounded HTTP capture → matched text/parsed price or visible failure → price point/history → versioned threshold evaluation → idempotent notification. Captures and notifications are queued/retryable; configuration is synchronous. Failed captures create no price and provider failures leave retryable state.
 
-## Conceptual data model
-- `Target(url,selector,enabled)`
-- `PriceObservation(targetId,amountPaise,at)`
-- `Alert(targetId,threshold,lastSentAt)`
-- Add stable IDs, created/updated timestamps and owner/business scope to persisted entities; keep personal fields only when required.
-- Job/Event when asynchronous: id, sourceEventId (unique per provider), entityId, state, attempts, nextAttemptAt and sanitized lastError. Replaying the same event must not duplicate an external effect.
-- AuditEntry: actor, action, resource, timestamp, outcome; redact tokens and sensitive bodies.
+## Conceptual data model and access
 
-Storage proposal: **PostgreSQL for business records and job/event state**. Objects are private by default and referenced by key; downloads require authorized expiring links. DB foreign keys and indexes are to be implemented after entity/volume approval, not presumed present. Enforce relationship ownership and unique provider IDs. Store financial values as integer paise with currency; choose exact decimal arithmetic for rates/quantities, and define rounding before invoice/royalty/calorie-independent calculations.
+- `Target(id,businessId,url,host,selector,status,accessEvidenceId,selectorVersion)` — Operator read/write/approve/disable; Worker read approved.
+- `AccessEvidence(id,targetId,permissionSource,termsCheckedAt,robotsNote,approvedBy)` — Operator read/write; Worker read.
+- `Capture(id,targetId,scheduleVersion,selectorVersion,status,matchedText,parsedPriceMinor,currency,sanitizedError,capturedAt)` — Operator read; Worker create. Unique target + schedule version.
+- `PricePoint(id,targetId,captureId,priceMinor,currency,capturedAt)` — Operator read; Worker create from successful capture only. Unique capture.
+- `ThresholdRule(id,businessId,targetId,version,comparison,value,currency,resetRule,status)` — Operator read/write; Worker read.
+- `ThresholdEvaluation(id,pricePointId,ruleVersion,triggered,reason,createdAt)` — Operator read; Worker create.
+- `Notification(id,evaluationId,channel,templateVersion,idempotencyKey,providerReference,status,sanitizedError,nextAttemptAt)` — Operator read/retry; Worker create/update. Unique idempotency key.
+- `ProviderEvent(id,businessId,providerEventId,payloadHash,processedAt)` — Worker create; unique provider event ID.
+- `AuditEntry(actor,action,resource,timestamp,outcome)` — Operator read; service append. Redact destination/provider secrets.
+
+All entities carry stable IDs, business scope and created/updated timestamps. The 20-active-target limit is enforced. Captures/prices/evaluations retain target/selector/schedule/rule versions. Exact constraints/retention are implemented after SF-01 to SF-07 close.
 
 ## State flow and invariants
-`scheduled → fetched → parsed → compared → notified_or_failed`
 
-Reject actions that do not apply to the current state; use a version/transaction guard on competing mutations. A failed provider action preserves retryable state and visible failure evidence. Finished/approved financial or contractual outputs are versioned rather than silently overwritten. No public publication or irreversible write is triggered merely by displaying a preview.
+Target: `draft → approved → disabled`; capture: `scheduled → running → succeeded_or_failed`; alert: `evaluated → queued → sent_or_failed`
+
+- Target approval requires permission evidence and a valid public URL/selector: `draft → approved`; disable stops future captures but preserves history.
+- Schedule creates `scheduled`; worker claims `running`; success creates one price point and `succeeded`, failure creates `failed` with no price point.
+- Threshold evaluation runs only on a successful new price point. A trigger creates one queued notification under SF-06; no trigger creates no notification.
+- Provider status updates notification only. Retry reuses the same idempotency key and cannot duplicate alerts.
+- Selector/target/threshold edits create versions and apply to future captures; old captures/alerts retain their versions.
+- Broken selectors and provider failures remain visible for the maintenance owner; no bypass or fabricated value is allowed.
+
+Reject invalid transitions and stale versions. A failed capture/notification leaves the prior state unchanged and visible for retry.
 
 ## Security and privacy model
-- Default single-business scope. Every resource query checks ownership/membership; role checking alone is insufficient. Explicitly public pages expose only publishable fields.
-- Operator authentication: use one maintained auth mechanism with secure sessions/CSRF protection as applicable. If worker-only, restrict OS/service account and configuration access instead. No phone OTP requirement without a real user need.
-- Store secrets on the server/environment; encrypt long-lived provider tokens and rotate on handover. HTTPS; never ship a service key to browser JavaScript.
-- Validate file type/size and identifiers; sanitize rendered rich text; parameterize DB access; rate-limit public entry points; avoid private-network URL fetching and revalidate redirects/DNS for any URL ingestion.
-- Validate provider webhook signature over the required raw payload; reject stale/replayed events when supported; persist before acknowledging when reliable processing requires it.
-- Use test data before production. Agree retention/deletion, access logs, backup retention and third-party processing consent with the client. Do not put original client screenshots/data in public portfolios.
+
+- Single-operator scope. Every target, capture, price and notification query checks operator ownership; anonymous access is denied.
+- Use one maintained operator auth mechanism with secure sessions. Worker may fetch approved targets/evaluate/send but cannot add targets, approve access or change selectors/thresholds/destinations.
+- Allow only approved public HTTPS URLs. Validate DNS/IP, block private networks, revalidate redirects, limit size/time/content and use an approved truthful user agent if required. Do not execute JavaScript, solve CAPTCHAs, use proxies or bypass logins.
+- Parameterize database access and escape rendered matched text. Record audit for target approval, capture, threshold, notification and denied attempts.
+- Use approved fixtures/notification test mode until production approval. Agree retention/backup and per-site permission before live capture.
 
 ## Product-specific safety / design decisions
-- Respect site terms, robots rules and rate limits.
-- No CAPTCHA/access-control bypass.
-- Selectors may break and need paid maintenance.
 
-These are proposed guardrails, not signed ADRs. Full OpenAPI, database DDL, exhaustive state diagrams and vendor-specific code contracts are intentionally deferred until approved scope/provider access.
+- Only up to 20 explicitly permitted public URLs are captured; permission/terms/robots evidence is retained.
+- No unauthorized scraping, login/CAPTCHA bypass, rotating proxies or arbitrary JavaScript execution.
+- Failed/ambiguous captures create no price point and never fabricate a value.
+- Thresholds and notifications are versioned/idempotent; broken selectors have a named maintenance owner.
+
+These decisions are recorded with Status, Context, Decision and Consequences in `adr/`.

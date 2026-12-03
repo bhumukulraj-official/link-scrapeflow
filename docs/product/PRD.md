@@ -1,38 +1,48 @@
 # Product requirements — ScrapeFlow
 
-Status: approved for build. Budget envelope: ₹29,000.
+Status: proposed for client confirmation. Budget envelope: ₹29,000. BRD, per-feature behavior and open decisions: `PILOT_SPEC.md`.
 
-## Business problem
-Sellers lose sales to cheaper competitor. The original business claims are supplied assumptions, not independently validated market statistics.
+## Business need and payer
+
+Small sellers manually check competitor prices and notice undercutting late. The buyer is one e-commerce operator; the buyer pays the studio **₹29,000** and pays notification-provider, hosting and message fees directly. Today the operator opens up to 20 approved pages, reads prices into a spreadsheet and compares them manually. The job is to capture approved selectors daily from up to 20 permitted URLs, keep price history/thresholds and send one threshold notification. The buyer can show a dated price history and an alert trail for explicitly permitted targets.
 
 ## Users and intended result
-- **Business owner/operator:** E-commerce Seller; approves settings, outputs and exceptions.
-- **End user/data subject:** the customer, member, applicant, signer or other affected person where the workflow requires one. Exact permissions and consent are confirmed at kickoff; no public signup by default.
+
+- **Operator:** the only human role. Registers permitted targets/selectors, approves access evidence, reviews captures, configures thresholds and notification destination.
+- **Worker/service:** fetches allowlisted public URLs with bounded HTTP, parses prices, evaluates thresholds and sends approved notifications; cannot add targets, bypass controls or change rules.
+- **Notification recipient:** receives the approved alert only; no app access.
+- **Anonymous/public:** no access. See `PILOT_SPEC.md` for the permission matrix.
 
 ## Pilot functional requirements
-1. **F1:** Configure up to 20 permitted public product URLs.
-2. **F2:** Capture prices daily using site-specific selectors.
-3. **F3:** Show price history and comparison thresholds.
-4. **F4:** Send one selected notification channel when threshold crosses.
+
+1. **F1:** Register up to 20 explicitly permitted public HTTPS URLs with access evidence and versioned selectors.
+2. **F2:** Capture the approved selector daily with bounded HTTP, storing matched text/parsed price or a visible failure; failed captures create no price.
+3. **F3:** Keep price history and evaluate versioned thresholds using approved currency/comparison/rounding.
+4. **F4:** Send one idempotent threshold notification through the approved provider/channel with status and retry.
 
 ## Main user journey
-The operator configures the approved inputs and provider sandbox → submits one eligible case → reviews the primary result → approves any external action → confirms the result/history. Human fallback remains available if an integration or model fails.
 
-Domain lifecycle proposal: `scheduled → fetched → parsed → compared → notified_or_failed`.
+The operator registers permitted targets and selectors with access evidence. The worker captures daily, stores successful price points and records broken selectors/failures visibly. A successful capture is evaluated against the threshold rule and a trigger sends one notification. No login/CAPTCHA/proxy bypass, arbitrary JavaScript or fabricated price is allowed.
+
+Domain lifecycle proposal: target `draft → approved → disabled`; capture `scheduled → running → succeeded_or_failed`; alert `evaluated → queued → sent_or_failed`.
 
 ## Acceptance and success evidence
-- Demonstrate F1–F4 using client-approved synthetic fixtures and retain sanitized evidence in the handover checklist.
-- Validate one normal case, one invalid input, one permission failure and one provider failure before go-live. See TESTING_STRATEGY.md for feature-specific checks.
-- No unsupported claims of accuracy, legal/tax compliance, saved costs, revenue uplift or production performance. Agree numeric targets using a real representative pilot dataset before acceptance.
-- For asynchronous actions, show queued/failed/retry state rather than an incorrect success message. No silent data loss or duplicate external action on a retried input.
+
+- Demonstrate F1–F4 using the pass/fail cases in `../engineering/TESTING_STRATEGY.md`; retain sanitized evidence in the handover checklist.
+- Prove the 20-target boundary, SSRF/private-network/redirect controls, selector failures, price/currency parsing, threshold boundaries and idempotent alerts.
+- Prove failed captures create no price, no bypass occurs and worker/anonymous cannot add targets or change rules.
+- No unauthorized scraping, login/CAPTCHA bypass, rotating proxies, arbitrary JavaScript or guaranteed competitor coverage. Agree numeric targets using approved targets before acceptance.
 
 ## Dependencies and launch constraints
-- Respect site terms, robots rules and rate limits.
-- No CAPTCHA/access-control bypass.
-- Selectors may break and need paid maintenance.
+
+- The client supplies per-site permission/terms/robots evidence, selectors, schedule/time zone, price/currency parsing, threshold comparison, notification provider and broken-selector maintenance owner (`PILOT_SPEC.md` §3).
+- One operator, up to 20 explicitly permitted public URLs, one selector per target, one daily schedule/time zone, one threshold rule set and one notification channel/template.
+- No unauthorized scraping, login/CAPTCHA bypass, rotating proxies, arbitrary JavaScript execution or guaranteed competitor coverage.
 
 ## Non-functional baseline
-Use HTTPS, server-side secrets, least-privileged operator access, input limits and audit trails for important writes. UI must expose empty/loading/error states, keyboard-accessible controls and mobile-readable primary screens where a web UI is included. Baseline workload is one business and the explicit limits above, not an unlimited multi-tenant SaaS. Availability, response-time and recovery SLAs are not sold at this price.
+
+Use HTTPS, server-side secrets, least-privileged operator access, outbound host allowlisting with private-network blocking, bounded fetch size/timeouts, input limits and audit trails for important writes. UI must expose empty/loading/error states, keyboard-accessible controls and mobile-readable price/alert screens. Baseline workload is 20 targets daily, not a scraping platform. Availability, response-time and recovery SLAs are not sold at this price.
 
 ## Decisions required before build
-Confirm actual client, user roles, permission matrix, sample inputs, provider eligibility, allowed data processing region, consent/retention policy, expected volume and acceptance signatory. Confirm whether original claims deferred by SCOPE.md need a separately priced phase.
+
+See `PILOT_SPEC.md` §3. SF-01 through SF-07 are unresolved build/acceptance blockers; SF-08 is a commercial gate.
