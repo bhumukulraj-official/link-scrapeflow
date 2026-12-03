@@ -1,0 +1,129 @@
+{
+  "repoName": "link-scrapeflow",
+  "lane": "link",
+  "productName": "ScrapeFlow",
+  "displayTitle": "ScrapeFlow - Competitor Price Tracker",
+  "sourceFolder": "nestlancer-documentation/projects/30-scrapeflow",
+  "stage": "planning",
+  "seedStatus": "not_seeded",
+  "notes": [
+    "Copied from the planning pack. No quote has been issued, no payment has been received, and no delivery has been accepted.",
+    "Request budget on the studio API is paise. Quote line items are rupees. Payment amounts are paise.",
+    "Assign a real Nestlancer client account before writing seed JSON. Do not mark this project completed in seed until handover evidence exists."
+  ],
+  "request": {
+    "title": "ScrapeFlow - Competitor Price Tracker",
+    "description": "Sellers lose sales to cheaper competitor. The original business claims are supplied assumptions, not independently validated market statistics.",
+    "buildConcept": "Daily scrapes competitor prices, alerts on WhatsApp if undercut.",
+    "intendedBuyer": "E-commerce Seller",
+    "clientAccount": null,
+    "category": "ecommerce",
+    "currency": "INR",
+    "budget": {
+      "proposedRupees": 14000,
+      "proposedPaise": 1400000,
+      "minPaise": 1400000,
+      "maxPaise": 1400000,
+      "flexible": false
+    },
+    "requirements": [
+      "F1: Configure up to 20 permitted public product URLs.",
+      "F2: Capture prices daily using site-specific selectors.",
+      "F3: Show price history and comparison thresholds.",
+      "F4: Send one selected notification channel when threshold crosses."
+    ],
+    "timeline": null
+  },
+  "quote": {
+    "status": "not_issued",
+    "currency": "INR",
+    "taxPercentage": null,
+    "taxNote": "Tax treatment is unconfirmed. Hosting, domains, messaging, API fees and payment transaction fees are excluded and paid by the client.",
+    "totalRupees": 14000,
+    "totalPaise": 1400000,
+    "pilotLabel": "single-business MVP",
+    "lineItems": [
+      {
+        "description": "Brief, prototype and provider feasibility",
+        "quantity": 1,
+        "unitPriceRupees": 2800,
+        "unitPricePaise": 280000
+      },
+      {
+        "description": "Implement the approved pilot workflow",
+        "quantity": 1,
+        "unitPriceRupees": 7700,
+        "unitPricePaise": 770000
+      },
+      {
+        "description": "Acceptance tests and defect corrections",
+        "quantity": 1,
+        "unitPriceRupees": 2100,
+        "unitPricePaise": 210000
+      },
+      {
+        "description": "Deployment instructions and handover",
+        "quantity": 1,
+        "unitPriceRupees": 1400,
+        "unitPricePaise": 140000
+      }
+    ],
+    "schedule": {
+      "label": "50/50",
+      "advance": {
+        "when": "accepted quote/agreement",
+        "rupees": 7000,
+        "paise": 700000
+      },
+      "final": {
+        "when": "agreed final review gate",
+        "rupees": 7000,
+        "paise": 700000
+      }
+    },
+    "revisionsIncluded": null,
+    "requiresContract": null,
+    "validUntil": null,
+    "excludedScope": "All-web scraping, authenticated scraping, anti-bot circumvention, instant prices. Also excluded: native mobile apps, enterprise multi-tenancy unless explicitly scoped, data migration, 24/7 support, custom hardware, penetration-test certification and full legal/tax compliance certification."
+  },
+  "delivery": {
+    "status": "not_started",
+    "truthfulDescription": "proposed ScrapeFlow pilot for E-commerce Seller",
+    "gates": [
+      {
+        "id": "M1",
+        "name": "M1 — scope feasibility",
+        "evidence": "F1 inputs, sample data, access/permissions and provider sandbox success",
+        "clientApproval": "Owner approves bounded scope and baseline fixtures",
+        "status": "pending"
+      },
+      {
+        "id": "M2",
+        "name": "M2 — reviewable pilot",
+        "evidence": "Demonstrate F1–F4 and failure handling on staging",
+        "clientApproval": "Owner reviews artifacts and requests in-scope corrections",
+        "status": "pending"
+      },
+      {
+        "id": "M3",
+        "name": "M3 — handover",
+        "evidence": "Acceptance tests, repository/export, deployment instructions and restore evidence",
+        "clientApproval": "Named signatory records final acceptance",
+        "status": "pending"
+      }
+    ],
+    "goNoGo": [
+      "Respect site terms, robots rules and rate limits.",
+      "No CAPTCHA/access-control bypass.",
+      "Selectors may break and need paid maintenance."
+    ],
+    "repositoryUrl": null,
+    "deploymentUrl": null,
+    "acceptance": {
+      "signatory": null,
+      "date": null
+    },
+    "paymentsReceived": [],
+    "finalDelivery": null
+  }
+}
